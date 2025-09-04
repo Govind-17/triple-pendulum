@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Triple Pendulum</title>
+    <style>
+        body {
+            background-color: #000;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-family: 'Inter', sans-serif;
+        }
+
+        canvas {
+            background-color: #000;
+            display: block;
+            touch-action: none; /* Disable default touch actions */
+            border-radius: 12px;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 20px;
+        }
+
+        .info-box {
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 10px 20px;
+            margin-top: 20px;
+            font-size: 0.9rem;
+            color: #ccc;
+        }
+    </style>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-black text-white">
+
+    <div class="text-center p-4">
+        <h1 class="text-3xl font-bold mb-2">Triple Pendulum Chaos</h1>
+        <p class="text-sm text-gray-400">A simulation of a triple pendulum with glowing neon trails.</p>
+    </div>
+
+    <canvas id="pendulumCanvas"></canvas>
+
+    <div class="info-box text-center">
+        This animation has no controls, simply watch the chaotic beauty unfold.
+    </div>
+
+    <script>
+        window.onload = function() {
+            const canvas = document.getElementById('pendulumCanvas');
+            const ctx = canvas.getContext('2d');
+            let w, h;
+            
+            // Pendulum properties
+            const G = 0.981; // Gravity constant
+            const M1 = 40, M2 = 30, M3 = 20; // Masses
+            const L1 = 150, L2 = 120, L3 = 90; // Lengths
+
+            // Initial conditions
+            let A1 = Math.PI / 2; // Angle 1
+            let A2 = Math.PI / 2; // Angle 2
+            let A3 = Math.PI / 2; // Angle 3
+
+            let A1_V = 0, A2_V = 0, A3_V = 0; // Angular velocities
+            const damping = 0.999; // Damping to prevent infinite acceleration
+
+            let x0, y0; // Anchor point
+            
+            // Trail properties
+            const trailLength = 50;
+            const trail = [];
+            const neonColors = ['#00FFFF', '#FF00FF', '#00FF41', '#FF6700'];
+
+            function resizeCanvas() {
+                w = window.innerWidth;
+                h = window.innerHeight;
+                canvas.width = w;
+                canvas.height = h - 200; // Leave space for info box
+                x0 = w / 2;
+                y0 = (h - 200) / 4;
+            }
+
+            // Update canvas on window resize
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            // Store recent positions for the trails
+            function createTrailPoint(x, y, color) {
+                return { x, y, color };
+            }
+
+            function update() {
+                // Equations of motion derived from Lagrange's equations
+                const A1_A_num = -G * (2 * M1 + M2 + M3) * Math.sin(A1) - (M2 + M3) * G * Math.sin(A1 - 2 * A2) - (M2 + M3) * (L2 * A2_V * A2_V + L3 * A3_V * A3_V) * Math.sin(A1 - A2) - M3 * L3 * A3_V * A3_V * Math.sin(A1 - A3);
+                const A1_A_den = L1 * (2 * M1 + M2 + M3 - (M2 + M3) * Math.cos(2 * A1 - 2 * A2) - M3 * Math.cos(2 * A1 - 2 * A3));
+                const A1_A = A1_A_num / A1_A_den;
+
+                const A2_A_num = 2 * Math.sin(A1 - A2) * (A1_V * A1_V * L1 * (M1 + M2) + G * (M2 + M3) * Math.cos(A1) + (M2 + M3) * L2 * A2_V * A2_V * Math.cos(A1 - A2) - M3 * L3 * A3_V * A3_V * Math.sin(A2 - A3));
+                const A2_A_den = L2 * (2 * M1 + M2 + M3 - (M2 + M3) * Math.cos(2 * A1 - 2 * A2) - M3 * Math.cos(2 * A1 - 2 * A3));
+                const A2_A = A2_A_num / A2_A_den;
+
+                const A3_A_num = 2 * Math.sin(A1 - A3) * (A1_V * A1_V * L1 * (M1 + M2 + M3) + G * M3 * Math.cos(A1) + M3 * L3 * A3_V * A3_V * Math.cos(A1 - A3) + (M2 + M3) * L2 * A2_V * A2_V * Math.cos(A1 - A2));
+                const A3_A_den = L3 * (2 * M1 + M2 + M3 - (M2 + M3) * Math.cos(2 * A1 - 2 * A2) - M3 * Math.cos(2 * A1 - 2 * A3));
+                const A3_A = A3_A_num / A3_A_den;
+
+                // Update velocities and angles
+                A1_V += A1_A;
+                A2_V += A2_A;
+                A3_V += A3_A;
+
+                A1 += A1_V;
+                A2 += A2_V;
+                A3 += A3_V;
+
+                // Damping
+                A1_V *= damping;
+                A2_V *= damping;
+                A3_V *= damping;
+            }
+
+            function draw() {
+                // Fade the canvas with a transparent black rectangle
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+                ctx.fillRect(0, 0, w, h);
+
+                // Calculate pendulum positions
+                const x1 = x0 + L1 * Math.sin(A1);
+                const y1 = y0 + L1 * Math.cos(A1);
+
+                const x2 = x1 + L2 * Math.sin(A2);
+                const y2 = y1 + L2 * Math.cos(A2);
+
+                const x3 = x2 + L3 * Math.sin(A3);
+                const y3 = y2 + L3 * Math.cos(A3);
+
+                // Add points to the trail
+                trail.push(createTrailPoint(x0, y0, 'rgba(255, 255, 255, 0.5)'));
+                trail.push(createTrailPoint(x1, y1, neonColors[0]));
+                trail.push(createTrailPoint(x2, y2, neonColors[1]));
+                trail.push(createTrailPoint(x3, y3, neonColors[2]));
+
+                // Remove old trail points
+                if (trail.length > trailLength * 4) {
+                    trail.splice(0, 4);
+                }
+
+                // Draw the trails
+                for (let i = 0; i < trail.length - 1; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(trail[i].x, trail[i].y);
+                    ctx.lineTo(trail[i+1].x, trail[i+1].y);
+                    ctx.strokeStyle = trail[i].color;
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+
+                // Draw the pendulums and masses
+                drawPendulum(x0, y0, x1, y1, L1, 10, neonColors[0], '2px');
+                drawPendulum(x1, y1, x2, y2, L2, 8, neonColors[1], '2px');
+                drawPendulum(x2, y2, x3, y3, L3, 6, neonColors[2], '2px');
+            }
+
+            function drawPendulum(x1, y1, x2, y2, L, radius, color, lineWidth) {
+                // Line
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2;
+                ctx.globalAlpha = 1;
+                ctx.stroke();
+
+                // Mass
+                ctx.beginPath();
+                ctx.arc(x2, y2, radius, 0, 2 * Math.PI);
+                ctx.fillStyle = color;
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 15;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+
+            function animate() {
+                update();
+                draw();
+                requestAnimationFrame(animate);
+            }
+
+            animate();
+        };
+    </script>
+</body>
+</html>
